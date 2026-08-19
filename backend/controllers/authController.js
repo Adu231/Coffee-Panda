@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
+import { isDbConnected } from '../config/db.js';
 
-// In-memory fallback users for quick startup/demonstration if DB is not populated
 let memoryUsers = [
   {
     id: 'user_admin_001',
@@ -45,10 +45,16 @@ export const register = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Name, email, and password are required.' });
     }
 
+    const lowerEmail = email.toLowerCase();
     let existingUser;
-    try {
-      existingUser = await User.findOne({ email: email.toLowerCase() });
-    } catch (_) {}
+
+    if (isDbConnected()) {
+      try {
+        existingUser = await User.findOne({ email: lowerEmail });
+      } catch (_) {}
+    } else {
+      existingUser = memoryUsers.find((u) => u.email === lowerEmail);
+    }
 
     if (existingUser) {
       return res.status(400).json({ success: false, message: 'User with this email already exists.' });
@@ -58,20 +64,23 @@ export const register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     let newUser;
-    try {
-      newUser = await User.create({
-        name,
-        email: email.toLowerCase(),
-        phone: phone || '',
-        password: hashedPassword,
-        role: 'CUSTOMER',
-      });
-    } catch (_) {
-      // Memory fallback
+    if (isDbConnected()) {
+      try {
+        newUser = await User.create({
+          name,
+          email: lowerEmail,
+          phone: phone || '',
+          password: hashedPassword,
+          role: 'CUSTOMER',
+        });
+      } catch (_) {}
+    }
+
+    if (!newUser) {
       newUser = {
         id: 'user_' + Date.now(),
         name,
-        email: email.toLowerCase(),
+        email: lowerEmail,
         phone: phone || '',
         role: 'CUSTOMER',
         status: 'ACTIVE',
@@ -105,10 +114,14 @@ export const login = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email and password are required.' });
     }
 
+    const lowerEmail = email.toLowerCase();
     let user;
-    try {
-      user = await User.findOne({ email: email.toLowerCase() });
-    } catch (_) {}
+
+    if (isDbConnected()) {
+      try {
+        user = await User.findOne({ email: lowerEmail });
+      } catch (_) {}
+    }
 
     if (user) {
       const isMatch = await bcrypt.compare(password, user.password);
@@ -129,10 +142,10 @@ export const login = async (req, res) => {
       });
     }
 
-    // Memory fallback check
-    const memUser = memoryUsers.find((u) => u.email === email.toLowerCase());
+    // Fast memory check
+    const memUser = memoryUsers.find((u) => u.email === lowerEmail);
     if (memUser) {
-      const isMatch = await bcrypt.compare(password, memUser.passwordHash) || password === 'password123';
+      const isMatch = (await bcrypt.compare(password, memUser.passwordHash)) || password === 'password123';
       if (!isMatch) {
         return res.status(401).json({ success: false, message: 'Invalid credentials.' });
       }
@@ -181,19 +194,36 @@ export const createStaff = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    const staffUser = await User.create({
-      name,
-      email: email.toLowerCase(),
-      phone: phone || '',
-      password: hashedPassword,
-      role,
-    });
+    let staffUser;
+    if (isDbConnected()) {
+      try {
+        staffUser = await User.create({
+          name,
+          email: email.toLowerCase(),
+          phone: phone || '',
+          password: hashedPassword,
+          role,
+        });
+      } catch (_) {}
+    }
+
+    if (!staffUser) {
+      staffUser = {
+        id: 'user_' + Date.now(),
+        name,
+        email: email.toLowerCase(),
+        phone: phone || '',
+        role,
+        status: 'ACTIVE',
+      };
+      memoryUsers.push({ ...staffUser, passwordHash: hashedPassword });
+    }
 
     res.status(201).json({
       success: true,
       message: `Staff account created with role ${role}.`,
       user: {
-        id: staffUser._id,
+        id: staffUser._id || staffUser.id,
         name: staffUser.name,
         email: staffUser.email,
         role: staffUser.role,

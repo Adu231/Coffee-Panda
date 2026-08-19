@@ -1,6 +1,6 @@
 import { Category } from '../models/Category.js';
+import { isDbConnected } from '../config/db.js';
 
-// In-memory initial fallback categories
 let initialCategories = [
   { id: 'cat_01', name: 'Hot Coffee', description: 'Freshly brewed espresso & artisan hot coffees', imageUrl: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93', isActive: true, sortOrder: 1 },
   { id: 'cat_02', name: 'Iced Coffee & Frappes', description: 'Chilled iced beverages, lattes & blended frappes', imageUrl: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c', isActive: true, sortOrder: 2 },
@@ -12,9 +12,11 @@ let initialCategories = [
 export const getCategories = async (req, res) => {
   try {
     let categories = [];
-    try {
-      categories = await Category.find().sort({ sortOrder: 1 });
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        categories = await Category.find().sort({ sortOrder: 1 });
+      } catch (_) {}
+    }
 
     if (!categories || categories.length === 0) {
       categories = initialCategories;
@@ -34,9 +36,13 @@ export const createCategory = async (req, res) => {
     }
 
     let category;
-    try {
-      category = await Category.create({ name, description, imageUrl, sortOrder });
-    } catch (_) {
+    if (isDbConnected()) {
+      try {
+        category = await Category.create({ name, description, imageUrl, sortOrder });
+      } catch (_) {}
+    }
+
+    if (!category) {
       category = {
         id: 'cat_' + Date.now(),
         name,
@@ -60,13 +66,15 @@ export const updateCategory = async (req, res) => {
     const { name, description, imageUrl, isActive, sortOrder } = req.body;
 
     let category;
-    try {
-      category = await Category.findByIdAndUpdate(
-        id,
-        { name, description, imageUrl, isActive, sortOrder },
-        { new: true }
-      );
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        category = await Category.findByIdAndUpdate(
+          id,
+          { name, description, imageUrl, isActive, sortOrder },
+          { new: true }
+        );
+      } catch (_) {}
+    }
 
     if (!category) {
       const idx = initialCategories.findIndex((c) => c.id === id);
@@ -89,11 +97,13 @@ export const updateCategory = async (req, res) => {
 export const deleteCategory = async (req, res) => {
   try {
     const { id } = req.params;
-    try {
-      await Category.findByIdAndDelete(id);
-    } catch (_) {
-      initialCategories = initialCategories.filter((c) => c.id !== id);
+    if (isDbConnected()) {
+      try {
+        await Category.findByIdAndDelete(id);
+      } catch (_) {}
     }
+
+    initialCategories = initialCategories.filter((c) => c.id !== id);
 
     res.json({ success: true, message: 'Category deleted successfully.' });
   } catch (error) {

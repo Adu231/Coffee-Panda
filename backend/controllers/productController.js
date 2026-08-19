@@ -1,4 +1,5 @@
 import { Product } from '../models/Product.js';
+import { isDbConnected } from '../config/db.js';
 
 let initialProducts = [
   {
@@ -72,13 +73,16 @@ export const getProducts = async (req, res) => {
   try {
     const { category, isAvailable, search } = req.query;
     let products = [];
-    try {
-      let query = {};
-      if (category) query.category = category;
-      if (isAvailable !== undefined) query.isAvailable = isAvailable === 'true';
-      if (search) query.name = { $regex: search, $options: 'i' };
-      products = await Product.find(query).populate('category', 'name');
-    } catch (_) {}
+
+    if (isDbConnected()) {
+      try {
+        let query = {};
+        if (category) query.category = category;
+        if (isAvailable !== undefined) query.isAvailable = isAvailable === 'true';
+        if (search) query.name = { $regex: search, $options: 'i' };
+        products = await Product.find(query).populate('category', 'name');
+      } catch (_) {}
+    }
 
     if (!products || products.length === 0) {
       products = initialProducts;
@@ -105,9 +109,11 @@ export const getProductById = async (req, res) => {
   try {
     const { id } = req.params;
     let product;
-    try {
-      product = await Product.findById(id).populate('category', 'name');
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        product = await Product.findById(id).populate('category', 'name');
+      } catch (_) {}
+    }
 
     if (!product) {
       product = initialProducts.find((p) => p.id === id);
@@ -131,19 +137,23 @@ export const createProduct = async (req, res) => {
     }
 
     let product;
-    try {
-      product = await Product.create({
-        name,
-        description,
-        category,
-        price,
-        discountPrice: discountPrice || 0,
-        imageUrl: imageUrl || 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085',
-        isAvailable: isAvailable !== undefined ? isAvailable : true,
-        isFeatured: !!isFeatured,
-        preparationTimeMinutes: preparationTimeMinutes || 10,
-      });
-    } catch (_) {
+    if (isDbConnected()) {
+      try {
+        product = await Product.create({
+          name,
+          description,
+          category,
+          price,
+          discountPrice: discountPrice || 0,
+          imageUrl: imageUrl || 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085',
+          isAvailable: isAvailable !== undefined ? isAvailable : true,
+          isFeatured: !!isFeatured,
+          preparationTimeMinutes: preparationTimeMinutes || 10,
+        });
+      } catch (_) {}
+    }
+
+    if (!product) {
       product = {
         id: 'prod_' + Date.now(),
         name,
@@ -169,9 +179,11 @@ export const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
     let product;
-    try {
-      product = await Product.findByIdAndUpdate(id, req.body, { new: true });
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        product = await Product.findByIdAndUpdate(id, req.body, { new: true });
+      } catch (_) {}
+    }
 
     if (!product) {
       const idx = initialProducts.findIndex((p) => p.id === id);
@@ -194,11 +206,13 @@ export const updateProduct = async (req, res) => {
 export const deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    try {
-      await Product.findByIdAndDelete(id);
-    } catch (_) {
-      initialProducts = initialProducts.filter((p) => p.id !== id);
+    if (isDbConnected()) {
+      try {
+        await Product.findByIdAndDelete(id);
+      } catch (_) {}
     }
+
+    initialProducts = initialProducts.filter((p) => p.id !== id);
 
     res.json({ success: true, message: 'Product deleted successfully.' });
   } catch (error) {
@@ -210,13 +224,15 @@ export const toggleAvailability = async (req, res) => {
   try {
     const { id } = req.params;
     let product;
-    try {
-      product = await Product.findById(id);
-      if (product) {
-        product.isAvailable = !product.isAvailable;
-        await product.save();
-      }
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        product = await Product.findById(id);
+        if (product) {
+          product.isAvailable = !product.isAvailable;
+          await product.save();
+        }
+      } catch (_) {}
+    }
 
     if (!product) {
       const p = initialProducts.find((item) => item.id === id);

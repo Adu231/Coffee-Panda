@@ -1,16 +1,26 @@
 import mongoose from 'mongoose';
 
+// Disable command buffering so queries fail/fallback instantly (0ms) instead of buffering
+mongoose.set('bufferCommands', false);
+
+let dbConnected = false;
+
 export const connectDB = async () => {
-  try {
-    const connStr = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/coffee_panda_cafe';
-    const conn = await mongoose.connect(connStr, {
-      serverSelectionTimeoutMS: 5000,
+  const connStr = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/coffee_panda_cafe';
+  
+  // Non-blocking asynchronous connection attempt
+  mongoose
+    .connect(connStr, { serverSelectionTimeoutMS: 1000 })
+    .then((conn) => {
+      console.log(`[MongoDB] Connected: ${conn.connection.host}`);
+      dbConnected = true;
+    })
+    .catch((err) => {
+      console.warn(`[MongoDB Warning] Running in fast memory fallback mode (${err.message}).`);
+      dbConnected = false;
     });
-    console.log(`[MongoDB] Connected: ${conn.connection.host}`);
-    return true;
-  } catch (error) {
-    console.warn(`[MongoDB Warning] Could not connect to MongoDB instance (${error.message}).`);
-    console.warn(`[MongoDB Warning] Make sure MongoDB server or Atlas URI is running. Server will run with API mock/in-memory fallback mode.`);
-    return false;
-  }
+
+  return false;
 };
+
+export const isDbConnected = () => dbConnected && mongoose.connection.readyState === 1;

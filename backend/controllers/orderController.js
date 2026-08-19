@@ -1,5 +1,5 @@
 import { Order } from '../models/Order.js';
-import { Product } from '../models/Product.js';
+import { isDbConnected } from '../config/db.js';
 
 let initialOrders = [
   {
@@ -52,7 +52,7 @@ let initialOrders = [
 
 export const createOrder = async (req, res) => {
   try {
-    const { items, deliveryAddress, latitude, longitude, specialInstructions, discount, promoCode } = req.body;
+    const { items, deliveryAddress, latitude, longitude, specialInstructions, discount } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, message: 'Cart items cannot be empty.' });
     }
@@ -100,9 +100,13 @@ export const createOrder = async (req, res) => {
     };
 
     let newOrder;
-    try {
-      newOrder = await Order.create(orderData);
-    } catch (_) {
+    if (isDbConnected()) {
+      try {
+        newOrder = await Order.create(orderData);
+      } catch (_) {}
+    }
+
+    if (!newOrder) {
       newOrder = {
         id: 'ord_' + Date.now(),
         ...orderData,
@@ -125,9 +129,11 @@ export const getCustomerOrders = async (req, res) => {
   try {
     const userId = req.user.id || req.user._id;
     let orders = [];
-    try {
-      orders = await Order.find({ customer: userId }).sort({ createdAt: -1 });
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        orders = await Order.find({ customer: userId }).sort({ createdAt: -1 });
+      } catch (_) {}
+    }
 
     if (!orders || orders.length === 0) {
       orders = initialOrders.filter((o) => o.customer === userId || o.customer === 'user_customer_001');
@@ -142,11 +148,13 @@ export const getCustomerOrders = async (req, res) => {
 export const getKitchenOrders = async (req, res) => {
   try {
     let orders = [];
-    try {
-      orders = await Order.find({
-        orderStatus: { $in: ['Pending', 'Accepted', 'Preparing', 'Ready'] },
-      }).sort({ createdAt: 1 });
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        orders = await Order.find({
+          orderStatus: { $in: ['Pending', 'Accepted', 'Preparing', 'Ready'] },
+        }).sort({ createdAt: 1 });
+      } catch (_) {}
+    }
 
     if (!orders || orders.length === 0) {
       orders = initialOrders.filter((o) => ['Pending', 'Accepted', 'Preparing', 'Ready'].includes(o.orderStatus));
@@ -162,11 +170,13 @@ export const getAllOrders = async (req, res) => {
   try {
     const { status } = req.query;
     let orders = [];
-    try {
-      let query = {};
-      if (status) query.orderStatus = status;
-      orders = await Order.find(query).sort({ createdAt: -1 });
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        let query = {};
+        if (status) query.orderStatus = status;
+        orders = await Order.find(query).sort({ createdAt: -1 });
+      } catch (_) {}
+    }
 
     if (!orders || orders.length === 0) {
       orders = initialOrders;
@@ -185,9 +195,11 @@ export const getOrderById = async (req, res) => {
   try {
     const { id } = req.params;
     let order;
-    try {
-      order = await Order.findById(id);
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        order = await Order.findById(id);
+      } catch (_) {}
+    }
 
     if (!order) {
       order = initialOrders.find((o) => o.id === id || o._id === id);
@@ -217,15 +229,17 @@ export const updateOrderStatus = async (req, res) => {
     }
 
     let order;
-    try {
-      order = await Order.findById(id);
-      if (order) {
-        order.orderStatus = orderStatus;
-        if (rejectionReason) order.rejectionReason = rejectionReason;
-        if (orderStatus === 'Completed') order.paymentStatus = 'PAID';
-        await order.save();
-      }
-    } catch (_) {}
+    if (isDbConnected()) {
+      try {
+        order = await Order.findById(id);
+        if (order) {
+          order.orderStatus = orderStatus;
+          if (rejectionReason) order.rejectionReason = rejectionReason;
+          if (orderStatus === 'Completed') order.paymentStatus = 'PAID';
+          await order.save();
+        }
+      } catch (_) {}
+    }
 
     if (!order) {
       const idx = initialOrders.findIndex((o) => o.id === id || o._id === id);
