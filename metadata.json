@@ -1,0 +1,6 @@
+{
+  "name": "Coffee Panda",
+  "description": "Mobile online ordering app prototype for Coffee Panda cafe featuring Customer ordering, Kitchen live queue processing, Admin cafe management, interactive location selection, and shared real-time state.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
