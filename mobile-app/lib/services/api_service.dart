@@ -1,10 +1,14 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  // Use http://10.0.2.2:5000/api for Android Emulator, or http://localhost:5000/api for Web/iOS Simulator
-  static const String baseUrl = 'http://10.0.2.2:5000/api';
-  static const String fallbackUrl = 'http://localhost:5000/api';
+  static String get baseUrl {
+    if (kIsWeb) {
+      return 'http://localhost:5000/api';
+    }
+    return 'http://10.0.2.2:5000/api';
+  }
 
   static String? authToken;
 
@@ -25,18 +29,8 @@ class ApiService {
       ).timeout(const Duration(seconds: 4));
 
       return jsonDecode(response.body);
-    } catch (_) {
-      // Fallback url check
-      try {
-        final response = await http.post(
-          Uri.parse('$fallbackUrl$endpoint'),
-          headers: headers,
-          body: jsonEncode(body),
-        );
-        return jsonDecode(response.body);
-      } catch (e) {
-        return {'success': false, 'message': 'Network connection failed: $e'};
-      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network connection failed: $e'};
     }
   }
 
@@ -48,16 +42,8 @@ class ApiService {
       ).timeout(const Duration(seconds: 4));
 
       return jsonDecode(response.body);
-    } catch (_) {
-      try {
-        final response = await http.get(
-          Uri.parse('$fallbackUrl$endpoint'),
-          headers: headers,
-        );
-        return jsonDecode(response.body);
-      } catch (e) {
-        return {'success': false, 'message': 'Network connection failed: $e'};
-      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network connection failed: $e'};
     }
   }
 

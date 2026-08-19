@@ -18,7 +18,7 @@ class _AdminStaffManagementScreenState extends State<AdminStaffManagementScreen>
 
     showDialog(
       context: context,
-      builder: (ctx) => StatefulWidget(
+      builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
           title: const Text('Add Staff Account'),
           content: SingleChildScrollView(
