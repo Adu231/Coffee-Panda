@@ -7,6 +7,7 @@ import { MobileHeaderBar } from './components/common/MobileHeaderBar';
 import { NotificationToast } from './components/common/NotificationToast';
 import { RoleSelectorModal } from './components/common/RoleSelectorModal';
 import { DemoGuideModal } from './components/common/DemoGuideModal';
+import { LoginView } from './components/common/LoginView';
 import {
   Smartphone,
   Maximize2,
@@ -20,7 +21,7 @@ import {
 import { CoffeePandaLogo } from './components/common/CoffeePandaLogo';
 
 const MainShell: React.FC = () => {
-  const { currentRole, switchRole, resetToInitialDemoState } = useCafe();
+  const { currentRole, switchRole, resetToInitialDemoState, isLoggedIn } = useCafe();
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [deviceFrameEnabled, setDeviceFrameEnabled] = useState(true);
@@ -30,9 +31,7 @@ const MainShell: React.FC = () => {
       {/* Sleek Theme Top Header */}
       <header className="h-16 bg-[#2D2424] px-4 sm:px-8 flex items-center justify-between shadow-md shrink-0 z-30">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#D2B48C] rounded-full flex items-center justify-center text-xl shadow-inner">
-            🐼
-          </div>
+          <CoffeePandaLogo size="sm" />
           <div className="flex flex-col">
             <span className="text-white font-black text-lg sm:text-xl tracking-tight uppercase">
               Coffee Panda
@@ -143,9 +142,15 @@ const MainShell: React.FC = () => {
 
             {/* Active Mobile Application View */}
             <div className="flex-1 w-full relative overflow-hidden flex flex-col">
-              {currentRole === 'CUSTOMER' && <CustomerApp />}
-              {currentRole === 'KITCHEN_STAFF' && <KitchenApp />}
-              {currentRole === 'ADMIN' && <AdminApp />}
+              {!isLoggedIn ? (
+                <LoginView />
+              ) : (
+                <>
+                  {currentRole === 'CUSTOMER' && <CustomerApp />}
+                  {currentRole === 'KITCHEN_STAFF' && <KitchenApp />}
+                  {currentRole === 'ADMIN' && <AdminApp />}
+                </>
+              )}
             </div>
 
             {/* Push Notification Toast */}

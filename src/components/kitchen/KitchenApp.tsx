@@ -13,20 +13,52 @@ import {
   VolumeX,
   ChevronRight,
   User,
+  LogOut,
+  Settings,
+  Key,
+  Lock,
+  ExternalLink,
 } from 'lucide-react';
 import { Order } from '../../types';
 import { useCafe } from '../../context/CafeContext';
 
-type KitchenFilterTab = 'new' | 'active' | 'ready' | 'completed' | 'all';
+type KitchenFilterTab = 'new' | 'active' | 'ready' | 'completed' | 'all' | 'settings';
 
 export const KitchenApp: React.FC = () => {
-  const { orders, updateOrderStatus, rejectOrder, switchRole } = useCafe();
+  const { orders, updateOrderStatus, rejectOrder, switchRole, logout, currentUser } = useCafe();
 
   const [activeTab, setActiveTab] = useState<KitchenFilterTab>('new');
   const [searchQuery, setSearchQuery] = useState('');
   const [rejectModalOrderId, setRejectModalOrderId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('Kitchen peak capacity reached. Please try in 20 mins.');
   const [soundEnabled, setSoundEnabled] = useState(true);
+
+  // Staff Password Form State
+  const [staffPasswordForm, setStaffPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [staffPasswordStatusMsg, setStaffPasswordStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleUpdateStaffPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!staffPasswordForm.currentPassword) {
+      setStaffPasswordStatusMsg({ type: 'error', text: 'Please enter current password.' });
+      return;
+    }
+    if (staffPasswordForm.newPassword.length < 6) {
+      setStaffPasswordStatusMsg({ type: 'error', text: 'Password must be at least 6 characters.' });
+      return;
+    }
+    if (staffPasswordForm.newPassword !== staffPasswordForm.confirmPassword) {
+      setStaffPasswordStatusMsg({ type: 'error', text: 'Passwords do not match.' });
+      return;
+    }
+
+    setStaffPasswordStatusMsg({ type: 'success', text: 'Kitchen staff password updated successfully!' });
+    setStaffPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  };
 
   // Grouped order counts
   const newOrders = useMemo(() => orders.filter((o) => o.orderStatus === 'Pending'), [orders]);
@@ -81,7 +113,7 @@ export const KitchenApp: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSoundEnabled(!soundEnabled)}
-              className={`p-2 rounded-xl border text-xs transition-colors ${
+              className={`p-2 rounded-xl border text-xs transition-colors cursor-pointer ${
                 soundEnabled
                   ? 'bg-[#FDF9F4] text-[#D2B48C] border-[#D2B48C]'
                   : 'bg-gray-100 text-gray-400 border-gray-200'
@@ -93,11 +125,21 @@ export const KitchenApp: React.FC = () => {
 
             <button
               onClick={() => switchRole('CUSTOMER')}
-              className="text-[11px] font-bold bg-[#2D2424] hover:bg-[#3D3232] text-white px-3 py-1.5 rounded-lg shadow-xs transition-all flex items-center gap-1"
+              className="text-[11px] font-bold bg-[#2D2424] hover:bg-[#3D3232] text-white px-3 py-1.5 rounded-lg shadow-xs transition-all flex items-center gap-1 cursor-pointer"
               id="kitchen-switch-to-cust-btn"
             >
               <span>Customer</span>
               <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={logout}
+              className="p-1.5 px-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg border border-red-200 transition-all flex items-center gap-1 text-xs font-bold cursor-pointer"
+              title="Logout from Kitchen Panel"
+              id="kitchen-logout-btn"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Logout</span>
             </button>
           </div>
         </div>
@@ -110,11 +152,12 @@ export const KitchenApp: React.FC = () => {
             { id: 'ready', label: 'Ready', count: readyOrders.length },
             { id: 'completed', label: 'Delivered', count: completedOrders.length },
             { id: 'all', label: 'History', count: orders.length },
+            { id: 'settings', label: 'Settings ⚙️' },
           ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as KitchenFilterTab)}
-              className={`flex-shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`flex-shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-[#2D2424] text-white shadow-xs'
                   : 'bg-gray-100 text-gray-400 hover:text-gray-700'
@@ -122,25 +165,124 @@ export const KitchenApp: React.FC = () => {
               id={`kitchen-tab-${tab.id}`}
             >
               <span>{tab.label}</span>
-              <span
-                className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold ${
-                  tab.alert
-                    ? 'bg-[#E67E22] text-white'
-                    : activeTab === tab.id
-                    ? 'bg-[#3D3232] text-white'
-                    : 'bg-gray-200 text-gray-500'
-                }`}
-              >
-                {tab.count}
-              </span>
+              {tab.count !== undefined && (
+                <span
+                  className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold ${
+                    tab.alert
+                      ? 'bg-[#E67E22] text-white'
+                      : activeTab === tab.id
+                      ? 'bg-[#3D3232] text-white'
+                      : 'bg-gray-200 text-gray-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Main Order Queue Body */}
+      {/* Main Order Queue Body or Settings */}
       <div className="p-4 space-y-4 flex-1">
-        {displayedOrders.length === 0 ? (
+        {activeTab === 'settings' ? (
+          <div className="space-y-4">
+            {/* Staff Member Info */}
+            <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-full bg-[#2D2424] text-white flex items-center justify-center font-bold text-lg">
+                👨‍🍳
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-[#2D2424]">Chef Vikram (Head Barista)</h3>
+                  <span className="text-[10px] font-bold bg-[#10B981]/20 text-[#10B981] px-2 py-0.2 rounded-full">
+                    Active Staff
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-500 mt-0.5">kitchen@coffeepanda.com</p>
+                <p className="text-[10px] text-gray-400">Shift: Morning & Evening Prep</p>
+              </div>
+            </div>
+
+            {/* Kitchen Change Password Section */}
+            <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs space-y-3">
+              <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
+                <Key className="w-4 h-4 text-[#D2B48C]" />
+                <h3 className="text-xs font-bold text-[#2D2424] uppercase tracking-wider">
+                  Kitchen Staff Account Security
+                </h3>
+              </div>
+
+              {staffPasswordStatusMsg && (
+                <div
+                  className={`p-2.5 rounded-xl text-xs font-bold flex items-center gap-2 ${
+                    staffPasswordStatusMsg.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-red-50 text-red-700 border border-red-200'
+                  }`}
+                >
+                  {staffPasswordStatusMsg.text}
+                </div>
+              )}
+
+              <form onSubmit={handleUpdateStaffPassword} className="space-y-3 text-xs">
+                <div>
+                  <label className="font-bold text-gray-700 block mb-1">Current Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={staffPasswordForm.currentPassword}
+                    onChange={(e) => setStaffPasswordForm({ ...staffPasswordForm, currentPassword: e.target.value })}
+                    placeholder="Enter current password"
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-bold text-gray-700 block mb-1">New Password</label>
+                    <input
+                      type="password"
+                      required
+                      value={staffPasswordForm.newPassword}
+                      onChange={(e) => setStaffPasswordForm({ ...staffPasswordForm, newPassword: e.target.value })}
+                      placeholder="Min 6 characters"
+                      className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-gray-700 block mb-1">Confirm New Password</label>
+                    <input
+                      type="password"
+                      required
+                      value={staffPasswordForm.confirmPassword}
+                      onChange={(e) => setStaffPasswordForm({ ...staffPasswordForm, confirmPassword: e.target.value })}
+                      placeholder="Re-enter password"
+                      className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 bg-[#2D2424] hover:bg-[#3D3232] text-white font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+                >
+                  Update Staff Password
+                </button>
+              </form>
+            </div>
+
+            {/* Logout Action */}
+            <div className="pt-1">
+              <button
+                onClick={logout}
+                className="w-full py-2.5 px-4 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 border border-red-200 cursor-pointer"
+                id="kitchen-settings-logout-btn"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Log Out of Kitchen Account</span>
+              </button>
+            </div>
+          </div>
+        ) : displayedOrders.length === 0 ? (
           <div className="flex flex-col items-center justify-center min-h-[45vh] text-center p-6 bg-white rounded-2xl border border-gray-100">
             <div className="w-14 h-14 rounded-full bg-[#FDF9F4] text-[#D2B48C] flex items-center justify-center mb-2">
               <CheckCircle2 className="w-7 h-7 stroke-[1.5]" />
@@ -201,10 +343,43 @@ export const KitchenApp: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Delivery Destination */}
-                    <div className="flex items-start gap-1.5 text-xs text-gray-600 bg-white/70 p-2 rounded-xl border border-gray-100">
-                      <MapPin className="w-3.5 h-3.5 text-[#D2B48C] flex-shrink-0 mt-0.5" />
-                      <span className="truncate">{order.deliveryAddress.address}</span>
+                    {/* Delivery Destination & Google Maps Button */}
+                    <div className="bg-white/80 p-2.5 rounded-xl border border-gray-200/80 space-y-1.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-1.5 flex-1 min-w-0">
+                          <MapPin className="w-3.5 h-3.5 text-[#D2B48C] flex-shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#2D2424] leading-snug">
+                              {order.deliveryAddress.address}
+                            </p>
+                            {order.deliveryAddress.landmark && (
+                              <p className="text-[11px] text-gray-500 mt-0.5">
+                                <strong>Landmark:</strong> {order.deliveryAddress.landmark}
+                              </p>
+                            )}
+                            {order.deliveryAddress.deliveryInstructions && (
+                              <p className="text-[11px] text-gray-500 italic mt-0.5">
+                                <strong>Instructions:</strong> {order.deliveryAddress.deliveryInstructions}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Open in Google Maps Button using exact customer GPS coordinates */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const lat = order.deliveryAddress.latitude || 18.1861;
+                            const lng = order.deliveryAddress.longitude || 76.0416;
+                            window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`, '_blank');
+                          }}
+                          className="px-2.5 py-1.5 bg-[#2D2424] hover:bg-[#3D3232] text-white text-[10px] font-bold rounded-lg transition-all shadow-xs flex items-center gap-1 flex-shrink-0 cursor-pointer"
+                          title="Open exact customer location in Google Maps"
+                        >
+                          <ExternalLink className="w-3 h-3 text-[#D2B48C]" />
+                          <span>Open in Google Maps</span>
+                        </button>
+                      </div>
                     </div>
 
                     {/* Special Instructions Note */}

@@ -1,19 +1,21 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   MapPin,
   Navigation,
-  Crosshair,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+  Building,
+  Compass,
+  FileText,
   Search,
   Check,
-  Building,
-  Home,
-  Briefcase,
-  AlertCircle,
-  X,
-  Compass,
+  ChevronLeft,
 } from 'lucide-react';
 import { DeliveryLocation } from '../../types';
+import { useCafe } from '../../context/CafeContext';
+import { calculateDistanceKm } from '../../utils/distance';
 
 interface LocationPickerModalProps {
   isOpen: boolean;
@@ -22,164 +24,172 @@ interface LocationPickerModalProps {
   onConfirm: (location: DeliveryLocation) => void;
 }
 
-interface PresetLandmark {
-  name: string;
-  address: string;
-  landmark: string;
-  city: string;
-  lat: number;
-  lng: number;
-  x: number; // percentage on map canvas
-  y: number;
-}
-
-const PRESET_LANDMARKS: PresetLandmark[] = [
-  {
-    name: 'Koramangala 4th Block (Near Cafe)',
-    address: 'Flat 402, Green Meadows, 5th Main Road, 4th Block',
-    landmark: 'Near Wipro Park & BDA Complex',
-    city: 'Bengaluru',
-    lat: 12.9352,
-    lng: 77.6245,
-    x: 45,
-    y: 50,
-  },
-  {
-    name: 'Indiranagar 100ft Road',
-    address: 'Desk 12B, WeWork Salarpuria Tower, 100 Feet Rd',
-    landmark: 'Opposite Metro Pillar 84',
-    city: 'Bengaluru',
-    lat: 12.9784,
-    lng: 77.6408,
-    x: 75,
-    y: 25,
-  },
-  {
-    name: 'HSR Layout Sector 1',
-    address: 'Villa 18, 27th Main, Sector 1, HSR Layout',
-    landmark: 'Behind Agara Lake Walkway',
-    city: 'Bengaluru',
-    lat: 12.9121,
-    lng: 77.6446,
-    x: 65,
-    y: 80,
-  },
-  {
-    name: 'MG Road Metro Boulevard',
-    address: 'Suite 304, Prestige Meridian, MG Road',
-    landmark: 'Near Trinity Metro Station',
-    city: 'Bengaluru',
-    lat: 12.9738,
-    lng: 77.6119,
-    x: 25,
-    y: 35,
-  },
-];
-
 export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   isOpen,
   onClose,
   currentLocation,
   onConfirm,
 }) => {
-  const [pinPos, setPinPos] = useState({ x: 45, y: 50 });
-  const [isGpsLocating, setIsGpsLocating] = useState(false);
-  const [addressText, setAddressText] = useState(currentLocation.address);
-  const [landmarkText, setLandmarkText] = useState(currentLocation.landmark || '');
-  const [addressType, setAddressType] = useState<'Home' | 'Work' | 'Other'>(currentLocation.type || 'Home');
-  const [coords, setCoords] = useState({ lat: currentLocation.latitude, lng: currentLocation.longitude });
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showNotification, setShowNotification] = useState<string | null>(null);
+  const { cafeSettings } = useCafe();
 
-  const mapContainerRef = useRef<HTMLDivElement>(null);
+  // Step state: 'SELECT' | 'PREVIEW'
+  const [step, setStep] = useState<'SELECT' | 'PREVIEW'>('SELECT');
+  const [activeTab, setActiveTab] = useState<'GPS' | 'MANUAL'>('GPS');
+
+  // GPS state
+  const [isLocating, setIsLocating] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
+  // Manual Form Fields
+  const [manualForm, setManualForm] = useState({
+    building: '',
+    street: '',
+    area: '',
+    landmark: '',
+    pinCode: '413501',
+    deliveryInstructions: '',
+  });
+  const [isGeocoding, setIsGeocoding] = useState(false);
+
+  // Draft Selected Location for Preview
+  const [draftLocation, setDraftLocation] = useState<DeliveryLocation>(currentLocation);
+  const [distanceKm, setDistanceKm] = useState<number>(0);
 
   useEffect(() => {
     if (isOpen) {
-      setAddressText(currentLocation.address);
-      setLandmarkText(currentLocation.landmark || '');
-      setCoords({ lat: currentLocation.latitude, lng: currentLocation.longitude });
+      setDraftLocation(currentLocation);
+      setStep('SELECT');
+      setGpsError(null);
     }
   }, [isOpen, currentLocation]);
 
-  const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!mapContainerRef.current) return;
-    const rect = mapContainerRef.current.getBoundingClientRect();
-    const x = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(10, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
-
-    setPinPos({ x, y });
-
-    // Derive approximate lat/lng from map position
-    const approxLat = Number((12.92 + (100 - y) * 0.0008).toFixed(4));
-    const approxLng = Number((77.60 + x * 0.0007).toFixed(4));
-    setCoords({ lat: approxLat, lng: approxLng });
-
-    // Update address with pin position info
-    setAddressText(`Street Block ${Math.round(x)}, 80ft Road, Sector ${Math.round(y / 10)}`);
-    setLandmarkText(`Adjusted Pin Location (Lat: ${approxLat}, Lng: ${approxLng})`);
-  };
-
-  const handleUseCurrentGps = () => {
-    setIsGpsLocating(true);
-    setShowNotification('Acquiring high-accuracy GPS fix...');
-
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const lat = Number(pos.coords.latitude.toFixed(4));
-          const lng = Number(pos.coords.longitude.toFixed(4));
-          setCoords({ lat, lng });
-          setPinPos({ x: 50, y: 48 });
-          setAddressText(`Current GPS Location: ${lat}°N, ${lng}°E`);
-          setLandmarkText('Verified via Device Sensor (±10m)');
-          setIsGpsLocating(false);
-          setShowNotification('GPS Location acquired successfully!');
-          setTimeout(() => setShowNotification(null), 3000);
-        },
-        () => {
-          // Fallback simulation if denied or in iframe
-          setTimeout(() => {
-            setCoords({ lat: 12.9352, lng: 77.6245 });
-            setPinPos({ x: 45, y: 50 });
-            setAddressText('Flat 402, Green Meadows, 5th Main Road, 4th Block, Koramangala');
-            setLandmarkText('Near Wipro Park & BDA Complex (Simulated)');
-            setIsGpsLocating(false);
-            setShowNotification('Current location simulated (Koramangala Cafe Zone)');
-            setTimeout(() => setShowNotification(null), 3000);
-          }, 800);
-        },
-        { timeout: 4000 }
+  // Recalculate distance whenever draftLocation or cafeSettings change
+  useEffect(() => {
+    if (draftLocation && cafeSettings) {
+      const dist = calculateDistanceKm(
+        cafeSettings.latitude || 18.1861,
+        cafeSettings.longitude || 76.0416,
+        draftLocation.latitude,
+        draftLocation.longitude
       );
-    } else {
-      setTimeout(() => {
-        setCoords({ lat: 12.9352, lng: 77.6245 });
-        setPinPos({ x: 45, y: 50 });
-        setIsGpsLocating(false);
-        setShowNotification('Current location set to Koramangala');
-        setTimeout(() => setShowNotification(null), 3000);
-      }, 600);
+      setDistanceKm(dist);
     }
+  }, [draftLocation, cafeSettings]);
+
+  // -------------------------------------------------------------
+  // 1. USE CURRENT LOCATION (Real Device GPS + Reverse Geocode)
+  // -------------------------------------------------------------
+  const handleUseCurrentLocation = () => {
+    setIsLocating(true);
+    setGpsError(null);
+
+    if (!navigator.geolocation) {
+      setGpsError('Geolocation is not supported by your browser.');
+      setIsLocating(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const lat = Number(position.coords.latitude.toFixed(5));
+        const lng = Number(position.coords.longitude.toFixed(5));
+
+        let formattedAddress = `GPS Location: ${lat}°N, ${lng}°E, Dharashiv`;
+
+        // Reverse geocode via OpenStreetMap Nominatim API
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.display_name) {
+              formattedAddress = data.display_name;
+            }
+          }
+        } catch {
+          // Fallback if network issue
+        }
+
+        const newLoc: DeliveryLocation = {
+          address: formattedAddress,
+          landmark: '',
+          city: 'Dharashiv',
+          latitude: lat,
+          longitude: lng,
+          deliveryInstructions: '',
+          type: 'Home',
+        };
+
+        setDraftLocation(newLoc);
+        setIsLocating(false);
+        setStep('PREVIEW');
+      },
+      (error) => {
+        setIsLocating(false);
+        if (error.code === error.PERMISSION_DENIED) {
+          setGpsError('Location permission denied. Please allow location access or use manual address entry.');
+        } else {
+          setGpsError('Unable to fetch location. Please enter address manually.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
-  const selectLandmark = (item: PresetLandmark) => {
-    setPinPos({ x: item.x, y: item.y });
-    setCoords({ lat: item.lat, lng: item.lng });
-    setAddressText(item.address);
-    setLandmarkText(item.landmark);
-    setShowNotification(`Pinned to ${item.name}`);
-    setTimeout(() => setShowNotification(null), 2500);
+  // -------------------------------------------------------------
+  // 2. MANUAL ADDRESS FORM SUBMIT & GEOCODING
+  // -------------------------------------------------------------
+  const handleManualAddressSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualForm.building || !manualForm.area) return;
+
+    setIsGeocoding(true);
+
+    const fullAddress = `${manualForm.building}, ${manualForm.street ? manualForm.street + ', ' : ''}${
+      manualForm.area
+    }, Dharashiv, Maharashtra - ${manualForm.pinCode}`;
+
+    let lat = 18.1861;
+    let lng = 76.0416;
+
+    // Search coordinates using Nominatim OpenStreetMap Geocoding API
+    try {
+      const query = `${manualForm.area}, Dharashiv, Maharashtra ${manualForm.pinCode}`;
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.length > 0) {
+          lat = Number(parseFloat(data[0].lat).toFixed(5));
+          lng = Number(parseFloat(data[0].lon).toFixed(5));
+        }
+      }
+    } catch {
+      // Fallback to Dharashiv base coordinates
+    }
+
+    const newLoc: DeliveryLocation = {
+      address: fullAddress,
+      landmark: manualForm.landmark,
+      city: 'Dharashiv',
+      latitude: lat,
+      longitude: lng,
+      deliveryInstructions: manualForm.deliveryInstructions,
+      type: 'Home',
+    };
+
+    setDraftLocation(newLoc);
+    setIsGeocoding(false);
+    setStep('PREVIEW');
   };
 
-  const handleSave = () => {
-    if (!addressText.trim()) return;
-    onConfirm({
-      address: addressText,
-      landmark: landmarkText,
-      city: 'Bengaluru',
-      latitude: coords.lat,
-      longitude: coords.lng,
-      type: addressType,
-    });
+  const isOutsideRadius = distanceKm > (cafeSettings?.deliveryRadiusKm || 10);
+
+  const handleConfirmFinal = () => {
+    if (isOutsideRadius) return;
+    onConfirm(draftLocation);
     onClose();
   };
 
@@ -187,244 +197,333 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-xs">
         <motion.div
-          initial={{ opacity: 0, y: 100 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 100 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-          className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
-          id="location-picker-modal"
+          initial={{ opacity: 0, scale: 0.95, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 10 }}
+          className="bg-white w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl border border-gray-100 flex flex-col max-h-[90vh]"
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-100">
+          <div className="bg-[#2D2424] text-white p-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-700">
-                <MapPin className="w-4 h-4" />
-              </div>
+              {step === 'PREVIEW' ? (
+                <button
+                  type="button"
+                  onClick={() => setStep('SELECT')}
+                  className="p-1 rounded-full hover:bg-white/10 text-white cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              ) : (
+                <MapPin className="w-5 h-5 text-[#D2B48C]" />
+              )}
               <div>
-                <h3 className="text-base font-bold text-neutral-900 leading-tight">Delivery Location</h3>
-                <p className="text-xs text-neutral-500">Tap on map or drag pin to your doorstep</p>
+                <h3 className="text-sm font-bold text-white">
+                  {step === 'SELECT' ? 'Select Delivery Location' : 'Confirm Delivery Location'}
+                </h3>
+                <p className="text-[10px] text-gray-300">Coffee Panda Dharashiv Delivery Zone</p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-neutral-100 text-neutral-600 flex items-center justify-center hover:bg-neutral-200"
-              id="close-location-modal-btn"
+              className="p-1.5 rounded-full hover:bg-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Quick Search */}
-          <div className="px-5 py-2.5 bg-neutral-50 border-b border-neutral-100">
-            <div className="relative flex items-center">
-              <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-              <input
-                type="text"
-                placeholder="Search area, landmark or street..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-xs bg-white rounded-xl border border-neutral-200 focus:outline-hidden focus:border-amber-600"
-                id="search-landmark-input"
-              />
-            </div>
-
-            {/* Landmark Quick Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto py-2 scrollbar-none">
-              {PRESET_LANDMARKS.filter((l) =>
-                l.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                l.address.toLowerCase().includes(searchQuery.toLowerCase())
-              ).map((landmark, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => selectLandmark(landmark)}
-                  className="flex-shrink-0 text-[11px] font-medium px-2.5 py-1 bg-white border border-neutral-200 rounded-full text-neutral-700 hover:border-amber-600 hover:text-amber-700 transition-colors flex items-center gap-1"
-                >
-                  <Building className="w-3 h-3 text-neutral-400" />
-                  {landmark.name.split('(')[0]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Realistic Map Canvas Simulation */}
-          <div className="relative h-64 w-full bg-stone-100 overflow-hidden cursor-crosshair select-none" ref={mapContainerRef} onClick={handleMapClick}>
-            {/* Map vector grid styling */}
-            <svg className="absolute inset-0 w-full h-full opacity-70 pointer-events-none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#E5E7EB" strokeWidth="1" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#grid)" />
-              {/* Map roads */}
-              <path d="M 0 80 Q 150 120 400 90" stroke="#CBD5E1" strokeWidth="14" fill="none" />
-              <path d="M 120 0 L 140 300" stroke="#CBD5E1" strokeWidth="10" fill="none" />
-              <path d="M 0 200 L 400 180" stroke="#FDE68A" strokeWidth="8" fill="none" />
-              <path d="M 280 0 L 260 300" stroke="#CBD5E1" strokeWidth="12" fill="none" />
-              {/* Green parks */}
-              <rect x="30" y="20" width="70" height="45" rx="10" fill="#DCFCE7" opacity="0.8" />
-              <text x="40" y="45" fontSize="9" fill="#166534" fontWeight="bold">Wipro Park</text>
-              <rect x="290" y="190" width="80" height="55" rx="10" fill="#DCFCE7" opacity="0.8" />
-              <text x="305" y="220" fontSize="9" fill="#166534" fontWeight="bold">BDA Park</text>
-              {/* Cafe Location Indicator */}
-              <circle cx="140" cy="110" r="16" fill="#FEF3C7" stroke="#D97706" strokeWidth="2" />
-              <text x="140" y="114" fontSize="8" fill="#92400E" fontWeight="bold" textAnchor="middle">☕ PANDA</text>
-            </svg>
-
-            {/* Interactive Draggable Pin */}
-            <motion.div
-              style={{ left: `${pinPos.x}%`, top: `${pinPos.y}%` }}
-              className="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-20 flex flex-col items-center"
-              animate={{ scale: [1, 1.1, 1], y: [0, -3, 0] }}
-              transition={{ repeat: Infinity, duration: 2.5 }}
-            >
-              <div className="bg-neutral-900 text-white text-[10px] font-semibold px-2 py-0.5 rounded-md shadow-md mb-1 whitespace-nowrap flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                Delivery Point
-              </div>
-              <div className="relative">
-                <MapPin className="w-9 h-9 text-amber-600 fill-amber-600 filter drop-shadow-md" />
-                <div className="w-2.5 h-2.5 bg-white rounded-full absolute top-2 left-[13px]"></div>
-              </div>
-              {/* Pin shadow circle */}
-              <div className="w-3 h-1.5 bg-neutral-900/30 rounded-full blur-[1px] -mt-1"></div>
-            </motion.div>
-
-            {/* Radar / Accuracy Circle under pin */}
-            <div
-              style={{ left: `${pinPos.x}%`, top: `${pinPos.y}%` }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full bg-amber-500/15 border border-amber-500/30 pointer-events-none animate-pulse"
-            ></div>
-
-            {/* Floating Controls on Map */}
-            <div className="absolute top-3 right-3 flex flex-col gap-2 z-10">
-              <button
-                onClick={handleUseCurrentGps}
-                disabled={isGpsLocating}
-                className="bg-white text-neutral-800 p-2.5 rounded-full shadow-lg border border-neutral-200 hover:bg-neutral-50 active:scale-95 transition-all flex items-center justify-center text-xs font-semibold"
-                id="use-current-gps-btn"
-                title="Use Current Location"
-              >
-                {isGpsLocating ? (
-                  <div className="w-5 h-5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <Crosshair className="w-5 h-5 text-amber-600" />
-                )}
-              </button>
-            </div>
-
-            {/* Map Instruction Pill */}
-            <div className="absolute bottom-2 left-3 right-3 bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl text-[11px] text-neutral-600 shadow-sm border border-neutral-200 flex items-center justify-between pointer-events-none">
-              <span className="flex items-center gap-1 font-medium text-neutral-800">
-                <Compass className="w-3.5 h-3.5 text-amber-600" />
-                {coords.lat.toFixed(4)}°N, {coords.lng.toFixed(4)}°E
-              </span>
-              <span className="text-amber-700 font-semibold">Tap anywhere to relocate</span>
-            </div>
-
-            {/* Toast notification overlay */}
-            <AnimatePresence>
-              {showNotification && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="absolute top-3 left-3 bg-neutral-900/90 text-white text-xs px-3 py-1.5 rounded-lg shadow-lg"
-                >
-                  {showNotification}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Address Details Form */}
-          <div className="p-5 overflow-y-auto space-y-3.5 flex-1">
-            {/* Address Tag Selector */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-neutral-600">Save Address As:</span>
-              <div className="flex gap-2">
-                {[
-                  { type: 'Home', icon: Home },
-                  { type: 'Work', icon: Briefcase },
-                  { type: 'Other', icon: Building },
-                ].map(({ type, icon: Icon }) => (
+          <div className="p-4 overflow-y-auto space-y-4 flex-1 text-[#2D2424]">
+            {step === 'SELECT' && (
+              <>
+                {/* Mode Selector Tabs */}
+                <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-2xl border border-gray-200">
                   <button
-                    key={type}
                     type="button"
-                    onClick={() => setAddressType(type as 'Home' | 'Work' | 'Other')}
-                    className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
-                      addressType === type
-                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                        : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                    onClick={() => setActiveTab('GPS')}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      activeTab === 'GPS'
+                        ? 'bg-[#2D2424] text-white shadow-xs'
+                        : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    <Icon className="w-3 h-3" />
-                    {type}
+                    <Navigation className="w-3.5 h-3.5" />
+                    <span>Use Current GPS</span>
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('MANUAL')}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      activeTab === 'MANUAL'
+                        ? 'bg-[#2D2424] text-white shadow-xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    <Building className="w-3.5 h-3.5" />
+                    <span>Manual Address</span>
+                  </button>
+                </div>
+
+                {/* TAB 1: USE CURRENT LOCATION */}
+                {activeTab === 'GPS' && (
+                  <div className="space-y-4 pt-2">
+                    <div className="bg-[#FDF9F4] border border-[#D2B48C]/40 rounded-2xl p-4 text-center space-y-3">
+                      <div className="w-12 h-12 rounded-full bg-[#2D2424] text-[#D2B48C] flex items-center justify-center mx-auto shadow-md">
+                        <Compass className="w-6 h-6 animate-pulse" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-[#2D2424]">Auto-Detect Device GPS</h4>
+                        <p className="text-[11px] text-gray-500 mt-1 max-w-xs mx-auto">
+                          We will capture your real-time coordinates to ensure accurate home delivery in Dharashiv.
+                        </p>
+                      </div>
+
+                      {gpsError && (
+                        <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl text-left flex items-start gap-2">
+                          <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                          <span>{gpsError}</span>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleUseCurrentLocation}
+                        disabled={isLocating}
+                        className="w-full py-3 bg-[#2D2424] hover:bg-[#3D3232] disabled:bg-gray-400 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {isLocating ? (
+                          <>
+                            <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                            <span>Acquiring Device GPS...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Navigation className="w-4 h-4 text-[#D2B48C]" />
+                            <span>Use Current Location</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: MANUAL ADDRESS FORM */}
+                {activeTab === 'MANUAL' && (
+                  <form onSubmit={handleManualAddressSubmit} className="space-y-3 text-xs pt-1">
+                    <div>
+                      <label className="font-bold text-gray-700 block mb-1">
+                        Building / House / Shop Name <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={manualForm.building}
+                        onChange={(e) => setManualForm({ ...manualForm, building: e.target.value })}
+                        placeholder="e.g. Sai Apartment, Flat 302"
+                        className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-hidden focus:border-[#2D2424]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="font-bold text-gray-700 block mb-1">Street / Road</label>
+                        <input
+                          type="text"
+                          value={manualForm.street}
+                          onChange={(e) => setManualForm({ ...manualForm, street: e.target.value })}
+                          placeholder="e.g. Main Road"
+                          className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-gray-700 block mb-1">
+                          Area / Locality <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={manualForm.area}
+                          onChange={(e) => setManualForm({ ...manualForm, area: e.target.value })}
+                          placeholder="e.g. Shantiniketan Colony"
+                          className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="font-bold text-gray-700 block mb-1">Landmark</label>
+                        <input
+                          type="text"
+                          value={manualForm.landmark}
+                          onChange={(e) => setManualForm({ ...manualForm, landmark: e.target.value })}
+                          placeholder="e.g. Near XYZ Water Tank"
+                          className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-gray-700 block mb-1">PIN Code</label>
+                        <input
+                          type="text"
+                          required
+                          value={manualForm.pinCode}
+                          onChange={(e) => setManualForm({ ...manualForm, pinCode: e.target.value })}
+                          placeholder="413501"
+                          className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-gray-700 block mb-1">Delivery Instructions (Optional)</label>
+                      <input
+                        type="text"
+                        value={manualForm.deliveryInstructions}
+                        onChange={(e) => setManualForm({ ...manualForm, deliveryInstructions: e.target.value })}
+                        placeholder="e.g. Ring doorbell twice / Leave with security"
+                        className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isGeocoding}
+                      className="w-full py-3 bg-[#2D2424] hover:bg-[#3D3232] disabled:bg-gray-400 text-white font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer mt-2"
+                    >
+                      {isGeocoding ? (
+                        <>
+                          <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                          <span>Converting Address to GPS...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-4 h-4 text-[#D2B48C]" />
+                          <span>Submit & Preview Address</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </>
+            )}
+
+            {/* STEP 2: LOCATION CONFIRMATION PREVIEW */}
+            {step === 'PREVIEW' && (
+              <div className="space-y-4 pt-1">
+                <div className="bg-[#FDF9F4] p-4 rounded-2xl border border-[#D2B48C]/50 space-y-3">
+                  <div className="flex items-start justify-between">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#D2B48C] bg-[#2D2424] px-2.5 py-0.5 rounded-full">
+                      Delivery Location Preview
+                    </span>
+                    <span className="text-xs font-bold text-gray-500">
+                      Distance: <strong className="text-[#2D2424]">{distanceKm} km</strong>
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter block">
+                      Full Address
+                    </label>
+                    <p className="text-xs font-bold text-[#2D2424] mt-0.5">{draftLocation.address}</p>
+                  </div>
+
+                  {draftLocation.landmark && (
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter block">
+                        Landmark
+                      </label>
+                      <p className="text-xs text-gray-700 font-semibold">{draftLocation.landmark}</p>
+                    </div>
+                  )}
+
+                  {draftLocation.deliveryInstructions && (
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter block">
+                        Instructions
+                      </label>
+                      <p className="text-xs text-gray-700 italic">{draftLocation.deliveryInstructions}</p>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-200/60 text-[11px]">
+                    <div>
+                      <span className="text-gray-400 block font-semibold">Latitude</span>
+                      <span className="font-mono font-bold text-[#2D2424]">{draftLocation.latitude}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block font-semibold">Longitude</span>
+                      <span className="font-mono font-bold text-[#2D2424]">{draftLocation.longitude}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Delivery Radius Validation Banner */}
+                {isOutsideRadius ? (
+                  <div className="p-3 bg-red-50 border border-red-200 text-red-800 rounded-2xl text-xs font-bold flex items-start gap-2">
+                    <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p>Sorry, this location is currently outside our delivery area.</p>
+                      <p className="text-[10px] font-normal text-red-600 mt-0.5">
+                        Coffee Panda serves within a {cafeSettings?.deliveryRadiusKm || 10} km radius from our Dharashiv cafe.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <span>Location is within Coffee Panda delivery zone ({distanceKm} km away)!</span>
+                  </div>
+                )}
+
+                {/* Optional Landmark & Instructions field for GPS mode */}
+                {activeTab === 'GPS' && (
+                  <div className="space-y-2 text-xs bg-gray-50 p-3 rounded-2xl border border-gray-200">
+                    <div>
+                      <label className="font-bold text-gray-700 block mb-1">Add Landmark (Optional)</label>
+                      <input
+                        type="text"
+                        value={draftLocation.landmark || ''}
+                        onChange={(e) => setDraftLocation({ ...draftLocation, landmark: e.target.value })}
+                        placeholder="e.g. Opposite Water Tank"
+                        className="w-full p-2 bg-white border border-gray-200 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-gray-700 block mb-1">Delivery Instructions (Optional)</label>
+                      <input
+                        type="text"
+                        value={draftLocation.deliveryInstructions || ''}
+                        onChange={(e) =>
+                          setDraftLocation({ ...draftLocation, deliveryInstructions: e.target.value })
+                        }
+                        placeholder="e.g. Ring doorbell twice"
+                        className="w-full p-2 bg-white border border-gray-200 rounded-xl"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep('SELECT')}
+                    className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-[#2D2424] text-xs font-bold rounded-xl transition-all cursor-pointer"
+                  >
+                    Change Location
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmFinal}
+                    disabled={isOutsideRadius}
+                    className="flex-1 py-3 bg-[#2D2424] hover:bg-[#3D3232] disabled:bg-gray-300 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4 text-[#D2B48C]" />
+                    <span>Confirm Location</span>
+                  </button>
+                </div>
               </div>
-            </div>
-
-            {/* Complete Address Input */}
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Complete House / Flat / Street Address *
-              </label>
-              <textarea
-                rows={2}
-                value={addressText}
-                onChange={(e) => setAddressText(e.target.value)}
-                placeholder="e.g. Flat 402, Green Meadows, 5th Main Road, 4th Block"
-                className="w-full p-2.5 text-xs bg-neutral-50 rounded-xl border border-neutral-200 focus:outline-hidden focus:border-amber-600 focus:bg-white resize-none"
-                id="address-textarea-input"
-              />
-            </div>
-
-            {/* Landmark Input */}
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Nearby Landmark (Optional)
-              </label>
-              <input
-                type="text"
-                value={landmarkText}
-                onChange={(e) => setLandmarkText(e.target.value)}
-                placeholder="e.g. Near Wipro Park or opposite Metro pillar"
-                className="w-full p-2.5 text-xs bg-neutral-50 rounded-xl border border-neutral-200 focus:outline-hidden focus:border-amber-600 focus:bg-white"
-                id="landmark-input"
-              />
-            </div>
-
-            {/* City & Delivery Radius Note */}
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 bg-amber-50/70 p-2.5 rounded-xl border border-amber-100">
-              <span className="flex items-center gap-1 font-medium text-amber-900">
-                <Navigation className="w-3.5 h-3.5 text-amber-600" />
-                Bengaluru • 2.4 km from Coffee Panda Kitchen
-              </span>
-              <span className="text-emerald-700 font-semibold">Standard Delivery (30-35 mins)</span>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="p-4 bg-white border-t border-neutral-100 flex items-center gap-3">
-            <button
-              onClick={onClose}
-              className="flex-1 py-3 border border-neutral-300 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-50 transition-colors"
-              id="cancel-location-btn"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={!addressText.trim()}
-              className="flex-2 py-3 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 active:scale-98"
-              id="confirm-location-btn"
-            >
-              <Check className="w-4 h-4" />
-              Confirm Delivery Location
-            </button>
+            )}
           </div>
         </motion.div>
       </div>

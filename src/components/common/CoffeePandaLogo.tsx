@@ -16,14 +16,14 @@ export const CoffeePandaLogo: React.FC<CoffeePandaLogoProps> = ({
   const sizeClasses = {
     xs: 'w-6 h-6',
     sm: 'w-8 h-8',
-    md: 'w-12 h-12',
+    md: 'w-10 h-10',
     lg: 'w-16 h-16',
     xl: 'w-24 h-24',
     '2xl': 'w-32 h-32',
   };
 
-  const primaryColor = monochrome ? 'currentColor' : '#1A1816';
-  const accentColor = monochrome ? 'currentColor' : '#D97706';
+  const primaryColor = monochrome ? 'currentColor' : '#2D2424';
+  const accentColor = monochrome ? 'currentColor' : '#D2B48C';
 
   return (
     <div className={`inline-flex items-center gap-2.5 ${className}`}>
@@ -32,44 +32,45 @@ export const CoffeePandaLogo: React.FC<CoffeePandaLogoProps> = ({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className={`${sizeClasses[size]} flex-shrink-0 drop-shadow-xs`}
-        aria-label="The Coffee Panda Logo"
+        aria-label="Coffee Panda Logo"
       >
         {/* Outer Arch Shape */}
         <path
-          d="M20 120 C20 50 65 20 120 20 C175 20 220 50 220 120 L220 190 C220 225 185 245 120 245 C55 245 20 225 20 190 Z"
+          d="M 20 120 C 20 40 65 15 120 15 C 175 15 220 40 220 120 L 220 180 C 220 225 175 245 120 245 C 65 245 20 225 20 180 Z"
           fill={primaryColor}
         />
 
-        {/* Inner Arch Cutout / Background */}
+        {/* Inner White Cutout Background */}
         <path
-          d="M32 120 C32 60 72 34 120 34 C168 34 208 60 208 120 L208 185 C208 212 178 232 120 232 C62 232 32 212 32 185 Z"
+          d="M 34 118 C 34 52 72 32 120 32 C 168 32 206 52 206 118 L 206 178 C 206 215 168 232 120 232 C 72 232 34 215 34 178 Z"
           fill="#FFFFFF"
         />
 
-        {/* Circular text path for "THE COFFEE PANDA" */}
+        {/* Arch Header Fill for Banner Text */}
+        <path
+          d="M 20 120 C 20 40 65 15 120 15 C 175 15 220 40 220 120 L 220 95 C 220 48 175 30 120 30 C 65 30 20 48 20 95 Z"
+          fill={primaryColor}
+        />
+
+        {/* Text Arch Path */}
         <defs>
           <path
-            id="textArchPath"
-            d="M44 110 C50 60 80 44 120 44 C160 44 190 60 196 110"
+            id="coffeePandaArchText"
+            d="M 38 100 C 44 48 76 34 120 34 C 164 34 196 48 202 100"
             fill="none"
           />
         </defs>
 
-        {/* Upper Header Arch Banner Text */}
-        <path
-          d="M30 115 C30 55 70 32 120 32 C170 32 210 55 210 115 L210 85 C210 40 170 20 120 20 C70 20 30 40 30 85 Z"
-          fill={primaryColor}
-        />
-        
+        {/* Arch Banner Text */}
         <text
           fill="#FFFFFF"
-          fontSize="15"
+          fontSize="16"
           fontWeight="900"
-          letterSpacing="4"
+          letterSpacing="3"
           fontFamily="system-ui, -apple-system, sans-serif"
         >
           <textPath
-            href="#textArchPath"
+            href="#coffeePandaArchText"
             startOffset="50%"
             textAnchor="middle"
           >
@@ -77,9 +78,9 @@ export const CoffeePandaLogo: React.FC<CoffeePandaLogoProps> = ({
           </textPath>
         </text>
 
-        {/* Steam waves rising from cup */}
+        {/* Steaming Coffee Cup in Center */}
         <path
-          d="M106 78 Q111 68 106 58 Q101 48 106 38"
+          d="M104 78 Q109 68 104 58 Q99 48 104 38"
           stroke={primaryColor}
           strokeWidth="3.5"
           strokeLinecap="round"
@@ -93,119 +94,101 @@ export const CoffeePandaLogo: React.FC<CoffeePandaLogoProps> = ({
           fill="none"
         />
         <path
-          d="M134 78 Q139 68 134 58 Q129 48 134 38"
+          d="M136 78 Q141 68 136 58 Q131 48 136 38"
           stroke={primaryColor}
           strokeWidth="3.5"
           strokeLinecap="round"
           fill="none"
         />
 
-        {/* Coffee Cup in center */}
+        {/* Cup Body */}
         <path
-          d="M90 92 L150 92 C150 122 138 134 120 134 C102 134 90 122 90 92 Z"
+          d="M86 92 L154 92 C154 124 140 136 120 136 C100 136 86 124 86 92 Z"
           fill="#FFFFFF"
           stroke={primaryColor}
           strokeWidth="6"
           strokeLinejoin="round"
         />
-        {/* Coffee Cup Handle */}
+
+        {/* Cup Handle */}
         <path
-          d="M150 98 C165 98 165 120 148 122"
+          d="M154 98 C170 98 170 122 152 124"
           fill="none"
           stroke={primaryColor}
           strokeWidth="5"
           strokeLinecap="round"
         />
 
-        {/* Cute Relaxing Panda lying on back */}
-        <g id="panda-body">
-          {/* Panda Body / Back */}
+        {/* Cute Lying Panda at Bottom */}
+        <g id="lying-panda">
           <path
-            d="M48 190 C45 155 75 140 105 145 C135 150 155 170 190 160 C198 168 202 182 195 198 C185 220 140 235 95 228 C65 222 50 208 48 190 Z"
+            d="M44 185 C42 150 72 136 102 142 C132 148 152 168 188 158 C196 166 200 180 193 196 C183 218 138 232 93 225 C63 219 46 204 44 185 Z"
             fill={primaryColor}
           />
-          {/* White Belly */}
           <ellipse
-            cx="105"
-            cy="188"
+            cx="102"
+            cy="185"
             rx="42"
-            ry="30"
+            ry="28"
             fill="#FFFFFF"
-            transform="rotate(-10 105 188)"
+            transform="rotate(-10 102 185)"
           />
-
-          {/* Panda Left Ear */}
-          <circle cx="188" cy="148" r="10" fill={primaryColor} />
-          {/* Panda Right Ear */}
-          <circle cx="152" cy="138" r="9" fill={primaryColor} />
-
-          {/* Panda Head */}
+          <circle cx="186" cy="146" r="10" fill={primaryColor} />
+          <circle cx="150" cy="136" r="9" fill={primaryColor} />
           <ellipse
-            cx="172"
-            cy="162"
-            rx="28"
-            ry="24"
+            cx="170"
+            cy="160"
+            rx="27"
+            ry="23"
             fill="#FFFFFF"
             stroke={primaryColor}
             strokeWidth="4"
           />
-
-          {/* Panda Eye Patches */}
           <ellipse
-            cx="165"
-            cy="158"
+            cx="163"
+            cy="156"
             rx="7"
             ry="9"
             fill={primaryColor}
-            transform="rotate(20 165 158)"
+            transform="rotate(20 163 156)"
           />
-          <circle cx="164" cy="156" r="2.5" fill="#FFFFFF" />
-
-          {/* Panda Nose & Smile */}
-          <ellipse cx="180" cy="164" rx="4" ry="3" fill={primaryColor} />
+          <circle cx="162" cy="154" r="2.5" fill="#FFFFFF" />
+          <ellipse cx="178" cy="162" rx="4" ry="3" fill={primaryColor} />
           <path
-            d="M178 168 Q182 172 186 169"
+            d="M176 166 Q180 170 184 167"
             stroke={primaryColor}
             strokeWidth="2.5"
             strokeLinecap="round"
             fill="none"
           />
-
-          {/* Left Arm / Paw resting */}
           <ellipse
-            cx="72"
-            cy="172"
+            cx="68"
+            cy="170"
             rx="16"
             ry="11"
             fill={primaryColor}
-            transform="rotate(40 72 172)"
+            transform="rotate(40 68 170)"
           />
-          {/* Right Arm / Paw */}
           <ellipse
-            cx="140"
-            cy="185"
+            cx="138"
+            cy="182"
             rx="15"
             ry="11"
             fill={primaryColor}
-            transform="rotate(-20 140 185)"
+            transform="rotate(-20 138 182)"
           />
-
-          {/* Cute Bottom Paw / Feet sticking up */}
-          <circle cx="48" cy="162" r="12" fill={primaryColor} />
-          <circle cx="46" cy="158" r="4" fill="#FFFFFF" opacity="0.8" />
-          <circle cx="43" cy="165" r="2" fill="#FFFFFF" opacity="0.8" />
-          <circle cx="49" cy="167" r="2" fill="#FFFFFF" opacity="0.8" />
-          <circle cx="53" cy="162" r="2" fill="#FFFFFF" opacity="0.8" />
+          <circle cx="45" cy="160" r="11" fill={primaryColor} />
+          <circle cx="43" cy="156" r="3.5" fill="#FFFFFF" opacity="0.9" />
         </g>
       </svg>
 
       {showText && (
         <div className="flex flex-col leading-tight">
-          <span className="font-extrabold text-lg tracking-tight text-neutral-900 flex items-center gap-1">
+          <span className="font-extrabold text-lg tracking-tight text-[#2D2424] flex items-center gap-1">
             Coffee Panda
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#D2B48C]"></span>
           </span>
-          <span className="text-[11px] font-medium text-neutral-500 tracking-wider uppercase">
+          <span className="text-[11px] font-medium text-gray-500 tracking-wider uppercase">
             Artisanal Cafe
           </span>
         </div>

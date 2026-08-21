@@ -1,4 +1,4 @@
-export type UserRole = 'CUSTOMER' | 'KITCHEN_STAFF' | 'ADMIN';
+export type UserRole = 'CUSTOMER' | 'KITCHEN_STAFF' | 'ADMIN' | 'DELIVERY_PARTNER';
 
 export type OrderStatus = 'Pending' | 'Accepted' | 'Preparing' | 'Ready' | 'Completed' | 'Rejected';
 
@@ -69,6 +69,7 @@ export interface DeliveryLocation {
   city?: string;
   latitude: number;
   longitude: number;
+  deliveryInstructions?: string;
   type?: 'Home' | 'Work' | 'Other';
 }
 
@@ -139,6 +140,8 @@ export interface CafeSettings {
   phone: string;
   email: string;
   address: string;
+  latitude: number;
+  longitude: number;
   openingTime: string;
   closingTime: string;
   isOpen: boolean;
@@ -147,6 +150,9 @@ export interface CafeSettings {
   freeDeliveryThreshold: number;
   standardDeliveryFee: number;
   currencySymbol: string;
+  gstRatePercent?: number;
+  deliveryFeeFlat?: number;
+  cafeName?: string;
 }
 
 export interface AppNotification {
@@ -159,4 +165,16 @@ export interface AppNotification {
   type: 'ORDER_PLACED' | 'ORDER_ACCEPTED' | 'ORDER_PREPARING' | 'ORDER_READY' | 'ORDER_COMPLETED' | 'ORDER_REJECTED' | 'PROMO' | 'SYSTEM';
   read: boolean;
   createdAt: string;
+}
+
+// Future Extensions Architecture Interfaces (Delivery Partner & Tracking Ready)
+export interface DeliveryPartnerAssignment {
+  partnerId: string;
+  partnerName: string;
+  partnerPhone: string;
+  vehicleNumber?: string;
+  currentLatitude?: number;
+  currentLongitude?: number;
+  status: 'ASSIGNED' | 'PICKED_UP' | 'EN_ROUTE' | 'DELIVERED';
+  updatedAt: string;
 }

@@ -40,6 +40,12 @@ export const MobileHeaderBar: React.FC<MobileHeaderBarProps> = ({ onOpenRoleSele
       text: 'text-[#D2B48C]',
       icon: Shield,
     },
+    DELIVERY_PARTNER: {
+      label: 'Delivery Partner',
+      bg: 'bg-blue-600 text-white border-blue-500 hover:bg-blue-700',
+      text: 'text-blue-600',
+      icon: Utensils,
+    },
   };
 
   const currentRoleCfg = roleConfigs[currentRole];

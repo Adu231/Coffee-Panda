@@ -128,26 +128,34 @@ export const CartView: React.FC<CartViewProps> = ({
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-[#2D2424]">
-                    Deliver to {deliveryLocation.type || 'Home'}
+                    Delivery Location
                   </span>
                   <span className="text-[10px] bg-[#10B981]/20 text-[#10B981] font-bold px-1.5 py-0.2 rounded-md">
-                    Active Zone
+                    Dharashiv Zone
                   </span>
                 </div>
-                <p className="text-xs text-gray-600 mt-0.5 leading-snug line-clamp-2">
+                <p className="text-xs font-bold text-[#2D2424] mt-0.5 leading-snug">
                   {deliveryLocation.address}
                 </p>
                 {deliveryLocation.landmark && (
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    Landmark: {deliveryLocation.landmark}
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    <strong>Landmark:</strong> {deliveryLocation.landmark}
                   </p>
                 )}
+                {deliveryLocation.deliveryInstructions && (
+                  <p className="text-[11px] text-gray-500 italic mt-0.5">
+                    <strong>Instructions:</strong> {deliveryLocation.deliveryInstructions}
+                  </p>
+                )}
+                <p className="text-[10px] text-gray-400 font-mono mt-0.5">
+                  Coordinates: {deliveryLocation.latitude}, {deliveryLocation.longitude}
+                </p>
               </div>
             </div>
 
             <button
               onClick={() => setIsLocationModalOpen(true)}
-              className="text-xs font-bold text-[#2D2424] bg-gray-50 hover:bg-gray-100 px-3 py-1.5 rounded-xl border border-gray-200 flex-shrink-0 transition-colors"
+              className="text-xs font-bold text-[#2D2424] bg-gray-50 hover:bg-gray-100 px-3 py-1.5 rounded-xl border border-gray-200 flex-shrink-0 transition-colors cursor-pointer"
               id="cart-change-address-btn"
             >
               Change

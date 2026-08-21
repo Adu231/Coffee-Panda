@@ -163,7 +163,14 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Auth state
   const [currentRole, setCurrentRole] = useState<UserRole>('CUSTOMER');
   const [currentUser, setCurrentUser] = useState<User | null>(DEMO_USERS.customer);
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(true);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}isLoggedIn`);
+    return saved !== null ? JSON.parse(saved) : true;
+  });
+
+  useEffect(() => {
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}isLoggedIn`, JSON.stringify(isLoggedIn));
+  }, [isLoggedIn]);
 
   // Entities
   const [categories, setCategories] = useState<Category[]>(() => {
@@ -205,30 +212,22 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Customer Delivery Location
   const [deliveryLocation, setDeliveryLocation] = useState<DeliveryLocation>({
-    address: 'Flat 402, Green Meadows, 5th Main, Koramangala 4th Block',
-    landmark: 'Near Wipro Park & BDA Complex',
-    city: 'Bengaluru',
-    latitude: 12.9352,
-    longitude: 77.6245,
+    address: 'Plot 12, Shantiniketan Colony, Main Road, Dharashiv, Maharashtra 413501',
+    landmark: 'Near Civil Hospital',
+    city: 'Dharashiv',
+    latitude: 18.1885,
+    longitude: 76.0430,
     type: 'Home',
   });
 
   const [savedAddresses, setSavedAddresses] = useState<DeliveryLocation[]>([
     {
-      address: 'Flat 402, Green Meadows, 5th Main, Koramangala 4th Block',
-      landmark: 'Near Wipro Park & BDA Complex',
-      city: 'Bengaluru',
-      latitude: 12.9352,
-      longitude: 77.6245,
+      address: 'Plot 12, Shantiniketan Colony, Main Road, Dharashiv, Maharashtra 413501',
+      landmark: 'Near Civil Hospital',
+      city: 'Dharashiv',
+      latitude: 18.1885,
+      longitude: 76.0430,
       type: 'Home',
-    },
-    {
-      address: 'Desk 12B, WeWork Salarpuria Tower, 100ft Road, Indiranagar',
-      landmark: 'Opposite Metro Pillar 84',
-      city: 'Bengaluru',
-      latitude: 12.9784,
-      longitude: 77.6408,
-      type: 'Work',
     },
   ]);
 
@@ -437,10 +436,12 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (role === 'CUSTOMER') setCurrentUser(DEMO_USERS.customer);
     else if (role === 'KITCHEN_STAFF') setCurrentUser(DEMO_USERS.kitchen);
     else if (role === 'ADMIN') setCurrentUser(DEMO_USERS.admin);
-  }, []);
+    triggerNotification(role, `Logged in as ${role}`, `Welcome back! You are now viewing the ${role} panel.`, 'SYSTEM');
+  }, [triggerNotification]);
 
   const switchRole = useCallback((role: UserRole) => {
     setCurrentRole(role);
+    setIsLoggedIn(true);
     if (role === 'CUSTOMER') setCurrentUser(DEMO_USERS.customer);
     else if (role === 'KITCHEN_STAFF') setCurrentUser(DEMO_USERS.kitchen);
     else if (role === 'ADMIN') setCurrentUser(DEMO_USERS.admin);
@@ -470,7 +471,9 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(() => {
     setIsLoggedIn(false);
-  }, []);
+    setCurrentUser(null);
+    triggerNotification('ALL', 'Logged Out', 'You have been successfully logged out.', 'SYSTEM');
+  }, [triggerNotification]);
 
   // Order Placement
   const placeOrder = useCallback(async (notes?: string): Promise<Order> => {
@@ -527,6 +530,24 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setOrders(prev => [newOrder, ...prev]);
     setActiveTrackOrderId(newOrderId);
     clearCart();
+
+    // Async sync to backend MongoDB REST API if server is live
+    try {
+      fetch('http://localhost:5000/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: orderItems,
+          deliveryAddress: newOrder.deliveryAddress.address,
+          landmark: newOrder.deliveryAddress.landmark || '',
+          deliveryInstructions: newOrder.deliveryAddress.deliveryInstructions || '',
+          latitude: newOrder.deliveryAddress.latitude,
+          longitude: newOrder.deliveryAddress.longitude,
+          specialInstructions: notes || '',
+          discount: cartDiscount,
+        }),
+      }).catch(() => {});
+    } catch (_) {}
 
     // Notify Kitchen Staff immediately
     triggerNotification(

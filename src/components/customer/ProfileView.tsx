@@ -10,6 +10,7 @@ import {
   Home,
   Briefcase,
   Coffee,
+  Key,
 } from 'lucide-react';
 import { useCafe } from '../../context/CafeContext';
 import { LocationPickerModal } from './LocationPickerModal';
@@ -26,6 +27,33 @@ export const ProfileView: React.FC = () => {
   } = useCafe();
 
   const [isAddLocationOpen, setIsAddLocationOpen] = useState(false);
+
+  // Password update state
+  const [custPasswordForm, setCustPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [custPasswordStatusMsg, setCustPasswordStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleUpdateCustomerPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!custPasswordForm.currentPassword) {
+      setCustPasswordStatusMsg({ type: 'error', text: 'Please enter your current password.' });
+      return;
+    }
+    if (custPasswordForm.newPassword.length < 6) {
+      setCustPasswordStatusMsg({ type: 'error', text: 'New password must be at least 6 characters.' });
+      return;
+    }
+    if (custPasswordForm.newPassword !== custPasswordForm.confirmPassword) {
+      setCustPasswordStatusMsg({ type: 'error', text: 'Passwords do not match.' });
+      return;
+    }
+
+    setCustPasswordStatusMsg({ type: 'success', text: 'Password updated successfully!' });
+    setCustPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  };
 
   return (
     <div className="flex flex-col min-h-full pb-32 px-4 pt-3 space-y-4 bg-[#F7F5F2]">
@@ -157,6 +185,71 @@ export const ProfileView: React.FC = () => {
           </button>
         </div>
       </div>
+      {/* Account Security / Change Password */}
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
+          <Key className="w-4 h-4 text-[#D2B48C]" />
+          <h3 className="text-xs font-bold text-[#2D2424] uppercase tracking-wider">
+            Security & Change Password
+          </h3>
+        </div>
+
+        {custPasswordStatusMsg && (
+          <div
+            className={`p-2.5 rounded-xl text-xs font-bold flex items-center gap-2 ${
+              custPasswordStatusMsg.type === 'success'
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : 'bg-red-50 text-red-700 border border-red-200'
+            }`}
+          >
+            {custPasswordStatusMsg.text}
+          </div>
+        )}
+
+        <form onSubmit={handleUpdateCustomerPassword} className="space-y-3 text-xs">
+          <div>
+            <label className="font-bold text-gray-700 block mb-1">Current Password</label>
+            <input
+              type="password"
+              required
+              value={custPasswordForm.currentPassword}
+              onChange={(e) => setCustPasswordForm({ ...custPasswordForm, currentPassword: e.target.value })}
+              placeholder="Enter current password"
+              className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="font-bold text-gray-700 block mb-1">New Password</label>
+              <input
+                type="password"
+                required
+                value={custPasswordForm.newPassword}
+                onChange={(e) => setCustPasswordForm({ ...custPasswordForm, newPassword: e.target.value })}
+                placeholder="Min 6 chars"
+                className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-gray-700 block mb-1">Confirm Password</label>
+              <input
+                type="password"
+                required
+                value={custPasswordForm.confirmPassword}
+                onChange={(e) => setCustPasswordForm({ ...custPasswordForm, confirmPassword: e.target.value })}
+                placeholder="Re-enter password"
+                className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            className="w-full py-2.5 bg-[#2D2424] hover:bg-[#3D3232] text-white font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+          >
+            Update Account Password
+          </button>
+        </form>
+      </div>
 
       {/* Reset State & Logout */}
       <div className="space-y-2 pt-1">
@@ -184,12 +277,12 @@ export const ProfileView: React.FC = () => {
         isOpen={isAddLocationOpen}
         onClose={() => setIsAddLocationOpen(false)}
         currentLocation={{
-          address: '',
-          landmark: '',
-          city: 'Bengaluru',
-          latitude: 12.9352,
-          longitude: 77.6245,
-          type: 'Other',
+          address: 'Plot 12, Shantiniketan Colony, Main Road, Dharashiv, Maharashtra 413501',
+          landmark: 'Near Civil Hospital',
+          city: 'Dharashiv',
+          latitude: 18.1885,
+          longitude: 76.0430,
+          type: 'Home',
         }}
         onConfirm={(newLoc) => {
           addSavedAddress(newLoc);
