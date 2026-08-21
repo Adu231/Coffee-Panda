@@ -24,6 +24,25 @@ import {
   INITIAL_CAFE_SETTINGS,
   INITIAL_ORDERS,
 } from '../data/initialData';
+import {
+  getCategoriesApi,
+  createCategoryApi,
+  updateCategoryApi,
+  deleteCategoryApi,
+  getProductsApi,
+  createProductApi,
+  updateProductApi,
+  deleteProductApi,
+  toggleProductAvailabilityApi,
+  getOffersApi,
+  createOfferApi,
+  getSettingsApi,
+  updateSettingsApi,
+  createOrderApi,
+  updateOrderStatusApi,
+  createStaffApi,
+  registerCustomerApi,
+} from '../services/api';
 
 // Simple synthetic chime using Web Audio API
 function playChime(type: 'placed' | 'accepted' | 'ready' | 'notification') {
@@ -78,7 +97,7 @@ interface CafeContextType {
   isLoggedIn: boolean;
   loginAs: (role: UserRole) => void;
   loginWithCredentials: (email: string, role?: UserRole) => boolean;
-  registerCustomer: (name: string, email: string, phone: string) => void;
+  registerCustomer: (name: string, email: string, phone: string, password?: string) => Promise<void>;
   logout: () => void;
   switchRole: (role: UserRole) => void;
 
@@ -255,6 +274,36 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     localStorage.setItem(`${STORAGE_KEY_PREFIX}settings`, JSON.stringify(cafeSettings));
   }, [cafeSettings]);
+
+  // Initial fetch from backend REST API (http://localhost:5000/api)
+  useEffect(() => {
+    async function loadBackendData() {
+      try {
+        const [catRes, prodRes, setRes, offRes] = await Promise.allSettled([
+          getCategoriesApi(),
+          getProductsApi(),
+          getSettingsApi(),
+          getOffersApi(),
+        ]);
+
+        if (catRes.status === 'fulfilled' && catRes.value && catRes.value.success && catRes.value.categories?.length > 0) {
+          setCategories(catRes.value.categories);
+        }
+        if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.success && prodRes.value.products?.length > 0) {
+          setProducts(prodRes.value.products);
+        }
+        if (setRes.status === 'fulfilled' && setRes.value && setRes.value.success && setRes.value.settings) {
+          setCafeSettings(prev => ({ ...prev, ...setRes.value.settings }));
+        }
+        if (offRes.status === 'fulfilled' && offRes.value && offRes.value.success && offRes.value.offers?.length > 0) {
+          setOffers(offRes.value.offers);
+        }
+      } catch (_) {
+        // Fallback to local state / initial data
+      }
+    }
+    loadBackendData();
+  }, []);
 
   // Toast timeout
   useEffect(() => {
@@ -453,20 +502,26 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   }, [loginAs]);
 
-  const registerCustomer = useCallback((name: string, email: string, phone: string) => {
-    const newUser: User = {
-      id: `user_${Date.now()}`,
-      name,
-      email,
-      phone,
-      role: 'CUSTOMER',
-      createdAt: new Date().toISOString(),
-      savedAddresses: [deliveryLocation],
-    };
-    setCurrentUser(newUser);
-    setCurrentRole('CUSTOMER');
-    setIsLoggedIn(true);
-    triggerNotification('CUSTOMER', 'Welcome to Coffee Panda!', `Hello ${name}, enjoy handcrafted cafe treats at your doorstep.`, 'PROMO');
+  const registerCustomer = useCallback(async (name: string, email: string, phone: string, password?: string) => {
+    try {
+      const res = await registerCustomerApi(name, email, phone, password);
+      const newUser: User = {
+        id: res.user?.id || `user_${Date.now()}`,
+        name: res.user?.name || name,
+        email: res.user?.email || email,
+        phone: res.user?.phone || phone,
+        role: 'CUSTOMER',
+        createdAt: new Date().toISOString(),
+        savedAddresses: [deliveryLocation],
+      };
+      setCurrentUser(newUser);
+      setCurrentRole('CUSTOMER');
+      setIsLoggedIn(true);
+      triggerNotification('CUSTOMER', 'Welcome to Coffee Panda!', `Hello ${name}, your customer account has been created successfully.`, 'PROMO');
+    } catch (err: any) {
+      console.error('[Registration API Error]:', err.message);
+      throw err;
+    }
   }, [deliveryLocation, triggerNotification]);
 
   const logout = useCallback(() => {
@@ -606,6 +661,9 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
     );
 
+    // Sync to backend API
+    updateOrderStatusApi(orderId, status, note).catch(() => {});
+
     // Customer push notifications
     if (status === 'Accepted') {
       triggerNotification(
@@ -665,6 +723,8 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
     );
 
+    updateOrderStatusApi(orderId, 'Rejected', reason).catch(() => {});
+
     triggerNotification(
       'CUSTOMER',
       `Order Rejected (${orderId})`,
@@ -688,6 +748,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updatedAt: now,
     };
     setProducts(prev => [newProduct, ...prev]);
+    createProductApi(productData).catch(() => {});
     triggerNotification('ALL', 'New Menu Item Added', `${newProduct.name} is now available on the menu!`, 'PROMO');
   }, [triggerNotification]);
 
@@ -696,10 +757,12 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProducts(prev =>
       prev.map(p => (p.id === id ? { ...p, ...updates, updatedAt: now } : p))
     );
+    updateProductApi(id, updates).catch(() => {});
   }, []);
 
   const deleteProduct = useCallback((id: string) => {
     setProducts(prev => prev.filter(p => p.id !== id));
+    deleteProductApi(id).catch(() => {});
   }, []);
 
   const toggleProductAvailability = useCallback((id: string) => {
@@ -710,6 +773,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { ...p, isAvailable: newAvailability, updatedAt: new Date().toISOString() };
       })
     );
+    toggleProductAvailabilityApi(id).catch(() => {});
   }, []);
 
   const updateProductPrice = useCallback((id: string, newPrice: number) => {
@@ -719,6 +783,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { ...p, price: newPrice, updatedAt: new Date().toISOString() };
       })
     );
+    updateProductApi(id, { price: newPrice }).catch(() => {});
   }, []);
 
   // Category Operations
@@ -728,22 +793,26 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id: `cat_${Date.now()}`,
     };
     setCategories(prev => [...prev, newCat]);
+    createCategoryApi(categoryData).catch(() => {});
   }, []);
 
   const updateCategory = useCallback((id: string, updates: Partial<Category>) => {
     setCategories(prev =>
       prev.map(c => (c.id === id ? { ...c, ...updates } : c))
     );
+    updateCategoryApi(id, updates).catch(() => {});
   }, []);
 
   const deleteCategory = useCallback((id: string) => {
     setCategories(prev => prev.filter(c => c.id !== id));
+    deleteCategoryApi(id).catch(() => {});
   }, []);
 
   const toggleCategoryActive = useCallback((id: string) => {
     setCategories(prev =>
       prev.map(c => (c.id === id ? { ...c, isActive: !c.isActive } : c))
     );
+    updateCategoryApi(id, { isActive: true }).catch(() => {});
   }, []);
 
   // Offer Operations
@@ -783,6 +852,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id: `staff_${Date.now()}`,
     };
     setStaffList(prev => [...prev, newMember]);
+    createStaffApi(staffData).catch(() => {});
   }, []);
 
   const toggleStaffActive = useCallback((id: string) => {
@@ -794,6 +864,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Settings
   const updateCafeSettings = useCallback((settings: Partial<CafeSettings>) => {
     setCafeSettings(prev => ({ ...prev, ...settings }));
+    updateSettingsApi(settings).catch(() => {});
   }, []);
 
   // Notification methods
