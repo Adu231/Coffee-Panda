@@ -42,6 +42,8 @@ import {
   updateOrderStatusApi,
   createStaffApi,
   registerCustomerApi,
+  loginApi,
+  setAuthToken,
 } from '../services/api';
 
 // Simple synthetic chime using Web Audio API
@@ -96,7 +98,7 @@ interface CafeContextType {
   currentRole: UserRole;
   isLoggedIn: boolean;
   loginAs: (role: UserRole) => void;
-  loginWithCredentials: (email: string, role?: UserRole) => boolean;
+  loginWithCredentials: (email: string, password?: string, role?: UserRole) => Promise<boolean>;
   registerCustomer: (name: string, email: string, phone: string, password?: string) => Promise<void>;
   logout: () => void;
   switchRole: (role: UserRole) => void;
@@ -275,7 +277,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(`${STORAGE_KEY_PREFIX}settings`, JSON.stringify(cafeSettings));
   }, [cafeSettings]);
 
-  // Initial fetch from backend REST API (http://localhost:5000/api)
+  // Initial fetch from backend REST API
   useEffect(() => {
     async function loadBackendData() {
       try {
@@ -496,11 +498,33 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     else if (role === 'ADMIN') setCurrentUser(DEMO_USERS.admin);
   }, []);
 
-  const loginWithCredentials = useCallback((email: string, role?: UserRole): boolean => {
-    const targetRole = role || 'CUSTOMER';
-    loginAs(targetRole);
-    return true;
-  }, [loginAs]);
+  const loginWithCredentials = useCallback(async (email: string, password?: string, role?: UserRole): Promise<boolean> => {
+    try {
+      const res = await loginApi(email, password);
+      if (res.success && res.user) {
+        setAuthToken(res.token);
+        const userRole = (res.user.role as UserRole) || role || 'CUSTOMER';
+        const loggedUser: User = {
+          id: res.user.id || res.user._id || `user_${Date.now()}`,
+          name: res.user.name,
+          email: res.user.email,
+          phone: res.user.phone || '',
+          role: userRole,
+          createdAt: res.user.createdAt || new Date().toISOString(),
+          savedAddresses: [deliveryLocation],
+        };
+        setCurrentUser(loggedUser);
+        setCurrentRole(userRole);
+        setIsLoggedIn(true);
+        triggerNotification(userRole, 'Login Successful', `Welcome back, ${res.user.name}!`, 'SYSTEM');
+        return true;
+      }
+      return false;
+    } catch (err: any) {
+      console.error('[Login API Error]:', err.message);
+      throw err;
+    }
+  }, [deliveryLocation, triggerNotification]);
 
   const registerCustomer = useCallback(async (name: string, email: string, phone: string, password?: string) => {
     try {

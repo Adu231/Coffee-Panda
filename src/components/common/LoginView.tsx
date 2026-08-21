@@ -23,16 +23,23 @@ export const LoginView: React.FC = () => {
     confirmPassword: '',
   });
 
+  // Pre-fill email address when selectedRole changes
+  React.useEffect(() => {
+    setLoginEmail(roleInfos[selectedRole].defaultEmail);
+  }, [selectedRole]);
+
   // Handle Login Submit
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
     if (!loginEmail.trim() || !loginPassword.trim()) {
       setErrorMsg('Please enter both email and password.');
       return;
     }
-    const success = loginWithCredentials(loginEmail, selectedRole);
-    if (!success) {
-      loginAs(selectedRole);
+    try {
+      await loginWithCredentials(loginEmail.trim(), loginPassword.trim(), selectedRole);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Invalid email address or password. Please try again.');
     }
   };
 
@@ -191,7 +198,7 @@ export const LoginView: React.FC = () => {
                   <input
                     type="email"
                     required
-                    value={loginEmail || roleInfos[selectedRole].defaultEmail}
+                    value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="you@example.com"
                     className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-hidden focus:border-[#2D2424]"

@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = ((import.meta as any).env?.VITE_API_BASE_URL as string) || 'https://coffee-panda-backend.onrender.com/api';
 
 // Helper to store/get auth token
 export const getAuthToken = (): string | null => {
